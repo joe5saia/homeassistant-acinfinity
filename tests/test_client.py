@@ -259,6 +259,45 @@ class TestACInfinityClient:
 
         assert payload[DeviceControlKey.ON_SPEED] == '2'
 
+    async def test_set_device_port_setting_excludes_keys_from_payload(self):
+        """Some controller types reject fields that are present in fetched settings."""
+        client = ACInfinityClient(HOST, EMAIL, PASSWORD)
+        client._user_id = USER_ID
+
+        found = {}
+        try:
+            with aioresponses() as mocked:
+                mocked.post(
+                    re.compile(rf"{HOST}{API_URL_GET_DEV_MODE_SETTING}.*"),
+                    status=200,
+                    payload=GET_DEV_MODE_SETTING_LIST_PAYLOAD,
+                )
+
+                mocked.post(
+                    re.compile(f"{HOST}{API_URL_ADD_DEV_MODE}.*"),
+                    status=200,
+                    payload=UPDATE_SUCCESS_PAYLOAD,
+                )
+
+                await client.update_device_controls(
+                    DEVICE_ID,
+                    0,
+                    {DeviceControlKey.ON_SPEED: 2},
+                    {DeviceControlKey.MODE_SET_ID},
+                )
+
+                for key in mocked.requests.keys():
+                    method, url = key
+                    if method == 'POST' and API_URL_ADD_DEV_MODE in str(url):
+                        found = dict(parse_qsl(url.raw_query_string, keep_blank_values=True))
+                        break
+
+            assert found
+            assert DeviceControlKey.MODE_SET_ID not in found
+            assert found[DeviceControlKey.EXTERNAL_PORT] == '0'
+        finally:
+            await client.close()
+
     async def test_update_device_controls_connect_error_on_not_logged_in(self):
         """When not logged in, update device controls should throw a connect error"""
         client = ACInfinityClient(HOST, EMAIL, PASSWORD)

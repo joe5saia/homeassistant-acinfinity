@@ -1,5 +1,6 @@
 import asyncio
 from asyncio import Future
+from copy import deepcopy
 
 import aiohttp
 import pytest
@@ -516,7 +517,7 @@ class TestACInfinity:
     ):
         """getting device returns a model object that contains correct device info for the device registry"""
         ac_infinity = ACInfinityService(mock_client)
-        ac_infinity._controller_properties = CONTROLLER_PROPERTIES_DATA
+        ac_infinity._controller_properties = deepcopy(CONTROLLER_PROPERTIES_DATA)
         ac_infinity._controller_properties[str(DEVICE_ID)]["devType"] = dev_type
 
         result = ac_infinity.get_all_controller_properties()
@@ -716,7 +717,12 @@ class TestACInfinity:
         controller = ACInfinityController(CONTROLLER_PROPERTIES)
         await ac_infinity.update_device_control(controller.devices[0], DeviceControlKey.AT_TYPE, 2)
 
-        mock_client.update_device_controls.assert_called_with(str(DEVICE_ID), 1, {DeviceControlKey.AT_TYPE: 2})
+        mock_client.update_device_controls.assert_called_with(
+            str(DEVICE_ID),
+            0,
+            {DeviceControlKey.AT_TYPE: 2},
+            {DeviceControlKey.MODE_SET_ID},
+        )
 
     async def test_update_port_controls(self, mock_client):
         future: Future = asyncio.Future()
@@ -732,7 +738,12 @@ class TestACInfinity:
         controller = ACInfinityController(CONTROLLER_PROPERTIES)
         await ac_infinity.update_device_controls(controller.devices[0], {DeviceControlKey.AT_TYPE: 2})
 
-        mock_client.update_device_controls.assert_called_with(str(DEVICE_ID), 1, {DeviceControlKey.AT_TYPE: 2})
+        mock_client.update_device_controls.assert_called_with(
+            str(DEVICE_ID),
+            0,
+            {DeviceControlKey.AT_TYPE: 2},
+            {DeviceControlKey.MODE_SET_ID},
+        )
 
     async def test_update_port_controls_retried_on_failure(self, mocker: MockFixture, mock_client):
         """updating settings should be tried 5 times before failing"""
