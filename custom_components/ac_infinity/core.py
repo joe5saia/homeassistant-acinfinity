@@ -95,6 +95,11 @@ class ACInfinityController:
         return self._controller_type in AI_CONTROLLER_TYPES
 
     @property
+    def controller_type(self) -> int:
+        """The AC Infinity controller type id."""
+        return self._controller_type
+
+    @property
     def mac_addr(self) -> str:
         """The unique mac address of the UIS controller's WI-FI network interface"""
         return self._mac_addr
@@ -744,6 +749,13 @@ class ACInfinityService:
     ):
         if device.controller.is_ai_controller:
             await self.__update_ai_control_and_settings(device.controller.controller_id, device.device_port, key_values)
+        elif device.controller.controller_type == ControllerType.UIS_69_PRO:
+            await self.__update_device_controls(
+                device.controller.controller_id,
+                0,
+                key_values,
+                {DeviceControlKey.MODE_SET_ID},
+            )
         else:
             await self.__update_device_controls(device.controller.controller_id, device.device_port, key_values)
 
@@ -752,6 +764,7 @@ class ACInfinityService:
         controller_id: str | int,
         device_port: int,
         key_values: dict[str, int],
+        excluded_keys: set[str] | None = None,
     ):
         """Update the values of a set of settings via the AC Infinity API
 
@@ -763,7 +776,7 @@ class ACInfinityService:
         try_count = 0
         while True:
             try:
-                await self._client.update_device_controls(controller_id, device_port, key_values)
+                await self._client.update_device_controls(controller_id, device_port, key_values, excluded_keys)
                 return
 
             except (
@@ -1180,4 +1193,3 @@ def enabled_fn_control(entry: ConfigEntry, device_id: str, entity_config_key: st
 def enabled_fn_setting(entry: ConfigEntry, device_id: str, entity_config_key: str) -> bool:
     setting = entry.data[ConfigurationKey.ENTITIES][device_id][entity_config_key]
     return setting == EntityConfigValue.ALL or setting == EntityConfigValue.SENSORS_AND_SETTINGS
-

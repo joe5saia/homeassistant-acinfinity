@@ -104,7 +104,11 @@ class ACInfinityClient:
         return updated
 
     async def update_device_controls(
-        self, controller_id: str | int, device_port: int, key_values: dict[str, int]
+        self,
+        controller_id: str | int,
+        device_port: int,
+        key_values: dict[str, int],
+        excluded_keys: set[str] | None = None,
     ):
         """Sets the provided settings on a port to a new values
 
@@ -112,6 +116,7 @@ class ACInfinityClient:
             controller_id: The parent controller id
             device_port: The port on the controller the device is plugged into
             key_values: The key value pairs of settings to set
+            excluded_keys: Existing setting keys to omit from the update payload
         """
         self.__ensure_logged_in()
 
@@ -125,9 +130,11 @@ class ACInfinityClient:
             getattr(DeviceControlKey, attr)
             for attr in dir(DeviceControlKey)
             if not attr.startswith('_')
+            and getattr(DeviceControlKey, attr) not in (excluded_keys or set())
         ]
 
         updated = self.__transfer_values(device_control_keys, key_values, existing_values)
+        updated[DeviceControlKey.EXTERNAL_PORT] = device_port
         _ = await self.__post(f"{API_URL_ADD_DEV_MODE}?{urlencode(updated)}", None, headers)
 
     async def update_device_settings(
